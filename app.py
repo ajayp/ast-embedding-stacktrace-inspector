@@ -3,6 +3,7 @@ import numpy as np
 from sentence_transformers import SentenceTransformer, util
 
 import ast
+import json
 import torch
 
 
@@ -77,28 +78,15 @@ def parse_code_and_extract_ast_features(code_string):
         # features will be empty/default if parsing fails
     return tree, features
 
-# --- Data Simulation ---
+# --- Data Loading ---
 
-# Sample Code Snippets (representing chunks from a repo)
-code_snippets = [
-    {"id": "code_1", "content": "def process_user_input(data):\n    # Validate input data\n    if not isinstance(data, dict):\n        raise ValueError('Input must be a dictionary')\n    user = data.get('user')\n    if not user:\n        raise ValueError('User data is missing')\n    return user", "metadata": {"file": "user_service.py", "function": "process_user_input"}, "ast": None, "ast_features": {}},
-    {"id": "code_2", "content": "def save_user_to_db(user_data):\n    # Connect to database\n    db_connection = connect_db()\n    # Insert user data\n    db_connection.insert('users', user_data)\n    db_connection.close()", "metadata": {"file": "user_service.py", "function": "save_user_to_db"}, "ast": None, "ast_features": {}},
-    {"id": "code_3", "content": "def connect_db():\n    # Simulate a database connection\n    print('Connecting to database...')\n    # This function might sometimes fail due to network issues\n    if random.random() < 0.1: # Simulate 10% failure rate\n        raise ConnectionError('Database connection failed')\n    return {'status': 'connected'}", "metadata": {"file": "database_utils.py", "function": "connect_db"}, "ast": None, "ast_features": {}},
-    {"id": "code_4", "content": "def handle_request(request_data):\n    try:\n        user_info = process_user_input(request_data)\n        save_user_to_db(user_info)\n        return {'status': 'success'}\n    except Exception as e:\n        print(f'Error handling request: {e}')\n        # In a real system, this would log the error and stack trace\n        return {'status': 'error', 'message': str(e)}", "metadata": {"file": "api_handler.py", "function": "handle_request"}, "ast": None, "ast_features": {}},
-    {"id": "code_5", "content": "def validate_config(config):\n    if not config.get('database_url'):\n        raise ValueError('Database URL missing in config')\n    # More validation logic...", "metadata": {"file": "config_loader.py", "function": "validate_config"}, "ast": None, "ast_features": {}},
-     {"id": "code_6", "content": "def process_order_data(data):\n    # Similar validation logic for order data\n    if not isinstance(data, dict):\n        raise TypeError('Order data must be a dictionary')\n    order_id = data.get('order_id')\n    if not order_id:\n        raise ValueError('Order ID is missing')\n    return order_id", "metadata": {"file": "order_service.py", "function": "process_order_data"}, "ast": None, "ast_features": {}}, # Semantically similar to code_1 (validation)
-]
+@st.cache_data
+def load_data():
+    with open("data/data.json") as f:
+        data = json.load(f)
+    return data["code_snippets"], data["stack_frames"]
 
-# Simulated Stack Trace Frames (representing steps in execution)
-simulated_stack_frames = [
-    {"id": "st_frame_1", "content": "File \"api_handler.py\", line 10, in handle_request\n    user_info = process_user_input(request_data)", "metadata": {"file": "api_handler.py", "line": 10, "function": "handle_request"}},
-    {"id": "st_frame_2", "content": "File \"user_service.py\", line 5, in process_user_input\n    if not isinstance(data, dict):", "metadata": {"file": "user_service.py", "line": 5, "function": "process_user_input"}},
-    {"id": "st_frame_3", "content": "File \"user_service.py\", line 9, in process_user_input\n    if not user:", "metadata": {"file": "user_service.py", "line": 9, "function": "process_user_input"}},
-    {"id": "st_frame_4", "content": "File \"api_handler.py\", line 11, in handle_request\n    save_user_to_db(user_info)", "metadata": {"file": "api_handler.py", "line": 11, "function": "handle_request"}},
-    {"id": "st_frame_5", "content": "File \"user_service.py\", line 14, in save_user_to_db\n    db_connection = connect_db()", "metadata": {"file": "user_service.py", "line": 14, "function": "save_user_to_db"}},
-    {"id": "st_frame_6", "content": "File \"database_utils.py\", line 6, in connect_db\n    raise ConnectionError('Database connection failed')", "metadata": {"file": "database_utils.py", "line": 6, "function": "connect_db"}},
-    {"id": "st_frame_7", "content": "File \"order_service.py\", line 8, in process_order_data\n    if not isinstance(data, dict):", "metadata": {"file": "order_service.py", "line": 8, "function": "process_order_data"}}, # Semantically similar to st_frame_2 (input validation check)
-]
+code_snippets, simulated_stack_frames = load_data()
 
 # --- Embedding and Storage (Simulated Vector DB Setup) ---
 @st.cache_data # Caches the result of this function
@@ -108,7 +96,6 @@ def prepare_and_embed_data(_raw_code_snippets, _raw_stack_frames, _embedding_mod
     """
     # 1. Parse AST for code snippets
     processed_code_snippets = []
-    st.write("Parsing code snippets and extracting AST features...")
     for code_item_orig in _raw_code_snippets:
         code_item = code_item_orig.copy() # Avoid modifying original list of dicts
         tree, features = parse_code_and_extract_ast_features(code_item['content'])
@@ -118,7 +105,6 @@ def prepare_and_embed_data(_raw_code_snippets, _raw_stack_frames, _embedding_mod
 
     # 2. Embed and create vector_db
     db = []
-    st.write("Populating vector database with embeddings...") # Optional progress
 
     def _add_to_db_internal(data_item, item_type, target_db, model_instance):
         content = data_item['content']
@@ -139,7 +125,6 @@ def prepare_and_embed_data(_raw_code_snippets, _raw_stack_frames, _embedding_mod
     for frame_item in _raw_stack_frames:
         _add_to_db_internal(frame_item, 'stack_frame', db, _embedding_model)
 
-    st.success(f"Vector database populated with {len(db)} items.")
     return db, processed_code_snippets
 
 # --- Retrieval Logic ---
@@ -170,8 +155,7 @@ def retrieve_context_for_streamlit(
     retrieved_stack_frames_dict = {}
 
     # 2. For each frame in the error stack trace, find relevant context
-    for i, frame_embedding in enumerate(error_frame_embeddings):
-        # st.write(f"Searching context for Frame {i+1}: {error_stack_trace_content[i].splitlines()[0]}...")
+    for frame_embedding in error_frame_embeddings:
 
         # Search for similar items in the vector DB
         cosine_scores = util.cos_sim(frame_embedding.unsqueeze(0), db_embeddings)[0]
@@ -221,22 +205,28 @@ def run_streamlit_app():
     """)
 
     # --- Load Model ---
-    st.write("Loading embedding model...")
+    loading_placeholder = st.empty()
+    loading_placeholder.markdown(
+        "<div style='text-align:center; padding: 80px 0; font-size: 1.3rem; color: gray;'>"
+        "⏳ Loading model and building vector index, please wait..."
+        "</div>",
+        unsafe_allow_html=True,
+    )
     embedding_model_instance = load_embedding_model()
-    # Pass the actual model instance to prepare_and_embed_data
     vector_db_instance, _ = prepare_and_embed_data(code_snippets, simulated_stack_frames, embedding_model_instance)
+    loading_placeholder.empty()
 
-    st.success("Embedding model loaded")
     st.sidebar.header("⚙️ Configuration")
     similarity_threshold_input = st.sidebar.slider("Similarity Threshold", 0.0, 1.0, 0.5, 0.01, help="Minimum cosine similarity score to consider an item relevant.")
     k_input = st.sidebar.number_input("Top-K Results per Frame", 1, 10, 3, help="Maximum number of relevant items to retrieve per stack frame.")
 
-    st.sidebar.info(f"ℹ️ Vector DB contains **{len(vector_db_instance)}** items.")
-    if st.sidebar.button("Show DB Item Counts"):
-        code_count = sum(1 for item in vector_db_instance if item['type'] == 'code')
-        frame_count = sum(1 for item in vector_db_instance if item['type'] == 'stack_frame')
-        st.sidebar.write(f"- Code Snippets: {code_count}")
-        st.sidebar.write(f"- Stack Frames: {frame_count}")
+    code_count = sum(1 for item in vector_db_instance if item['type'] == 'code')
+    frame_count = sum(1 for item in vector_db_instance if item['type'] == 'stack_frame')
+    st.sidebar.info(
+        f"**Indexed in vector DB**\n"
+        f"- {code_count} code snippets (searchable functions)\n"
+        f"- {frame_count} historical stack frames (for similarity matching)"
+    )
 
     st.header("🚨 Simulate New Error Event")
 

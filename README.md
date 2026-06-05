@@ -1,6 +1,6 @@
-## Proof of Concept (PoC)
+# Stack Trace Context Retrieval with AST + Embeddings
 
-[![Python](https://img.shields.io/badge/python-3.7%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/streamlit-app-brightgreen)](https://streamlit.io/)
 
 ### Table of Contents
@@ -41,19 +41,28 @@ While sentence embeddings capture the *semantic meaning* of code (what it does),
 
 ### Setup
 
-1.  **Clone the repository (if applicable):**
+1.  **Clone the repository:**
     ```bash
-    # If this is part of a larger repo
-    # git clone <your-repo-url>
-    # cd <your-repo-directory>
+    git clone <your-repo-url>
+    cd <your-repo-directory>
     ```
 
-2.  **Install dependencies:**
-    This project requires Python 3.7+. It uses `streamlit`, `sentence-transformers`, `torch`, and `numpy`.
+2.  **Create a Python virtual environment:**
     ```bash
-    pip install streamlit sentence-transformers torch numpy
+    python3 -m venv venv          # Mac/Linux
+    python -m venv venv           # Windows
+    source venv/bin/activate      # Mac/Linux
+    .\venv\Scripts\activate       # Windows
     ```
-    *Note: Installing `torch` might require specific commands depending on your operating system and CUDA requirements. Refer to the PyTorch installation guide for details.*
+
+3.  **Install dependencies:**
+    This project requires Python 3.9+.
+    ```bash
+    pip install -r requirements.txt
+    ```
+    *Note: `torch` installation may vary by OS and CUDA version. See the [PyTorch installation guide](https://pytorch.org/get-started/locally/) if the above fails.*
+
+    On first run, the `all-MiniLM-L6-v2` embedding model (~90MB) will be downloaded automatically.
 
 ### How to Run
 
